@@ -1,0 +1,285 @@
+import React, { useState, useEffect } from 'react';
+import { LuDumbbell, LuMoon, LuSalad, LuTarget } from 'react-icons/lu';
+
+// Main App component
+const App = () => {
+  // Define state variables for the app.
+  // We'll use local storage to persist the data.
+  const [goals, setGoals] = useState(() => {
+    const savedGoals = localStorage.getItem('wellnessGoals');
+    return savedGoals ? JSON.parse(savedGoals) : {
+      testosterone: false,
+      ed: false,
+      hgh: false,
+    };
+  });
+
+  const [tracker, setTracker] = useState(() => {
+    const savedTracker = localStorage.getItem('wellnessTracker');
+    return savedTracker ? JSON.parse(savedTracker) : {
+      exercise: [],
+      sleep: [],
+      nutrition: [],
+    };
+  });
+
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [showGoalSetter, setShowGoalSetter] = useState(false);
+  const [message, setMessage] = useState(null);
+
+  // useEffect hook to save state to local storage whenever goals or tracker change.
+  useEffect(() => {
+    localStorage.setItem('wellnessGoals', JSON.stringify(goals));
+    localStorage.setItem('wellnessTracker', JSON.stringify(tracker));
+  }, [goals, tracker]);
+
+  // Function to show a temporary message.
+  const showMessage = (msg, type = 'success') => {
+    setMessage({ text: msg, type });
+    setTimeout(() => setMessage(null), 3000);
+  };
+
+  // Function to handle logging daily activities.
+  const handleLogActivity = (activityType) => {
+    const today = new Date().toDateString();
+    const lastEntry = tracker[activityType].length > 0
+      ? tracker[activityType][tracker[activityType].length - 1]
+      : null;
+
+    if (lastEntry && lastEntry.date === today) {
+      showMessage(`You've already logged a goal for today! Keep it up!`, 'info');
+      return;
+    }
+
+    const newEntry = {
+      date: today,
+      id: Date.now(),
+      completed: true,
+      label: 'Goal Met'
+    };
+
+    setTracker(prevTracker => ({
+      ...prevTracker,
+      [activityType]: [...prevTracker[activityType], newEntry]
+    }));
+    showMessage('Activity logged! Great job!');
+  };
+
+  // The main Dashboard component.
+  const Dashboard = () => {
+    const totalGoals = Object.values(goals).filter(g => g).length;
+    const trackedDays = new Set(tracker.exercise.map(e => e.date)
+      .concat(tracker.sleep.map(s => s.date))
+      .concat(tracker.nutrition.map(n => n.date)));
+    
+    // Calculate progress for each category.
+    const getProgress = (type) => {
+      const completionCount = tracker[type].length;
+      return completionCount;
+    };
+
+    return (
+      <div className="p-6 md:p-10 space-y-8 animate-fade-in">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Card icon={<LuDumbbell size={24} />} title="Exercise Progress" value={`${getProgress('exercise')} days`} />
+          <Card icon={<LuMoon size={24} />} title="Sleep Progress" value={`${getProgress('sleep')} days`} />
+          <Card icon={<LuSalad size={24} />} title="Nutrition Progress" value={`${getProgress('nutrition')} days`} />
+        </div>
+
+        <div className="bg-gray-800 rounded-2xl p-6 shadow-xl">
+          <h2 className="text-xl font-bold mb-4 text-white">Your Wellness Goals</h2>
+          <div className="space-y-4">
+            {totalGoals > 0 ? (
+              <>
+                {goals.testosterone && <GoalItem label="Increase Testosterone" details="Focus on weight training, HIIT, and zinc-rich foods." />}
+                {goals.ed && <GoalItem label="Improve ED" details="Focus on healthy fats, L-Arginine, and cardiovascular health." />}
+                {goals.hgh && <GoalItem label="Increase HGH" details="Focus on high-intensity exercise and quality sleep." />}
+              </>
+            ) : (
+              <p className="text-gray-400">You haven't set any goals yet. Click the "Set Your Goals" button to get started!</p>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-gray-800 rounded-2xl p-6 shadow-xl text-center">
+          <h2 className="text-xl font-bold mb-4 text-white">Log Your Daily Progress</h2>
+          <div className="flex flex-col md:flex-row justify-center space-y-4 md:space-y-0 md:space-x-4">
+            <LogButton onClick={() => handleLogActivity('exercise')} label="Log Exercise" icon={<LuDumbbell size={24} />} />
+            <LogButton onClick={() => handleLogActivity('sleep')} label="Log Sleep" icon={<LuMoon size={24} />} />
+            <LogButton onClick={() => handleLogActivity('nutrition')} label="Log Nutrition" icon={<LuSalad size={24} />} />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // The Goals component for setting wellness goals.
+  const GoalSetter = () => {
+    const [tempGoals, setTempGoals] = useState(goals);
+
+    const handleChange = (e) => {
+      const { name, checked } = e.target;
+      setTempGoals(prev => ({ ...prev, [name]: checked }));
+    };
+
+    const handleSave = () => {
+      setGoals(tempGoals);
+      setShowGoalSetter(false);
+      showMessage('Goals updated successfully!');
+    };
+
+    return (
+      <div className="p-6 md:p-10 space-y-6 animate-fade-in">
+        <h1 className="text-2xl font-bold text-center text-white">Set Your Wellness Goals</h1>
+        <p className="text-gray-400 text-center">Select the areas you want to focus on to create your personalized program.</p>
+        
+        <div className="bg-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <GoalCheckbox
+            name="testosterone"
+            label="Improve Testosterone"
+            description="Focus on resistance training, healthy fats, and stress reduction."
+            checked={tempGoals.testosterone}
+            onChange={handleChange}
+          />
+          <GoalCheckbox
+            name="ed"
+            label="Improve Erectile Dysfunction"
+            description="Focus on cardiovascular exercise, nitric oxide boosters like L-arginine, and a heart-healthy diet."
+            checked={tempGoals.ed}
+            onChange={handleChange}
+          />
+          <GoalCheckbox
+            name="hgh"
+            label="Increase Human Growth Hormone"
+            description="Focus on high-intensity exercise, intermittent fasting, and getting deep, restorative sleep."
+            checked={tempGoals.hgh}
+            onChange={handleChange}
+          />
+        </div>
+        
+        <div className="flex justify-center space-x-4">
+          <button
+            onClick={handleSave}
+            className="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-full shadow-lg hover:bg-indigo-700 transition-all duration-300"
+          >
+            Save Goals
+          </button>
+          <button
+            onClick={() => setShowGoalSetter(false)}
+            className="px-6 py-3 bg-gray-600 text-white font-semibold rounded-full shadow-lg hover:bg-gray-700 transition-all duration-300"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  // The main application structure and rendering logic.
+  return (
+    <div className="min-h-screen bg-gray-900 text-white font-sans flex flex-col items-center p-4">
+      {/* Container for the entire application */}
+      <div className="w-full max-w-4xl bg-gray-900 rounded-2xl shadow-2xl overflow-hidden">
+        
+        {/* Message box for success/info messages */}
+        {message && (
+          <div className={`p-4 text-center rounded-2xl mb-4 ${message.type === 'success' ? 'bg-green-500' : 'bg-blue-500'}`}>
+            {message.text}
+          </div>
+        )}
+
+        {/* Header and Navigation */}
+        <header className="p-4 bg-gray-800 shadow-md">
+          <h1 className="text-3xl font-extrabold text-center text-indigo-500 mb-2">My Wellness Journey</h1>
+          <nav className="flex justify-center space-x-4">
+            <NavLink
+              label="Dashboard"
+              icon={<LuTarget />}
+              isActive={activeTab === 'dashboard'}
+              onClick={() => setActiveTab('dashboard')}
+            />
+            <NavLink
+              label="Set Goals"
+              icon={<LuDumbbell />}
+              isActive={activeTab === 'goals'}
+              onClick={() => setActiveTab('goals')}
+            />
+          </nav>
+        </header>
+
+        {/* Render the active tab content */}
+        {activeTab === 'dashboard' && <Dashboard />}
+        {activeTab === 'goals' && <GoalSetter />}
+      </div>
+    </div>
+  );
+};
+
+// Reusable component for the navigation links.
+const NavLink = ({ label, icon, isActive, onClick }) => (
+  <button
+    className={`flex items-center space-x-2 px-4 py-2 rounded-full transition-all duration-300 ${
+      isActive ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-400 hover:text-indigo-400 hover:bg-gray-700'
+    }`}
+    onClick={onClick}
+  >
+    {icon}
+    <span>{label}</span>
+  </button>
+);
+
+// Reusable component for the info cards on the dashboard.
+const Card = ({ icon, title, value }) => (
+  <div className="bg-gray-800 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center transition-transform transform hover:scale-105 duration-300">
+    <div className="p-3 bg-indigo-600 rounded-full text-white mb-4">
+      {icon}
+    </div>
+    <h3 className="text-lg font-semibold text-white">{title}</h3>
+    <p className="text-2xl font-bold text-indigo-400 mt-2">{value}</p>
+  </div>
+);
+
+// Reusable component for the goal items.
+const GoalItem = ({ label, details }) => (
+  <div className="flex items-center justify-between p-4 bg-gray-700 rounded-xl shadow-inner">
+    <div className="flex-1">
+      <p className="font-semibold text-white">{label}</p>
+      <p className="text-sm text-gray-400">{details}</p>
+    </div>
+    <div className="ml-4 p-2 bg-green-500 rounded-full text-white">
+      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+      </svg>
+    </div>
+  </div>
+);
+
+// Reusable component for the log buttons.
+const LogButton = ({ onClick, label, icon }) => (
+  <button
+    onClick={onClick}
+    className="flex items-center justify-center space-x-2 px-6 py-4 bg-indigo-600 text-white font-semibold rounded-full shadow-lg transition-all duration-300 transform hover:scale-105 hover:bg-indigo-700"
+  >
+    {icon}
+    <span>{label}</span>
+  </button>
+);
+
+// Reusable component for the goal checkboxes.
+const GoalCheckbox = ({ name, label, description, checked, onChange }) => (
+  <label className="flex items-start space-x-4 p-4 bg-gray-700 rounded-xl shadow-inner cursor-pointer transition-all duration-300 hover:bg-gray-600">
+    <input
+      type="checkbox"
+      name={name}
+      checked={checked}
+      onChange={onChange}
+      className="mt-1 w-6 h-6 rounded-md accent-indigo-500 focus:ring-indigo-500"
+    />
+    <div className="flex-1">
+      <p className="font-semibold text-white">{label}</p>
+      <p className="text-sm text-gray-400">{description}</p>
+    </div>
+  </label>
+);
+
+export default App;
